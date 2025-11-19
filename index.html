@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tic Tac Toe</title>
+
+<!-- Bootstrap CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+  :root{
+    --bg1: #0f1724;
+    --bg2: #081226;
+    --panel: rgba(255,255,255,0.04);
+    --accent: #00d1ff;
+    --accent-2: #ff4d6d;
+    --glass: rgba(255,255,255,0.03);
+  }
+
+  /* Page & neon background */
+  html,body{
+    height:100%;
+    margin:0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: radial-gradient(1200px 600px at 10% 10%, rgba(0,209,255,0.03), transparent 8%),
+                radial-gradient(900px 500px at 90% 90%, rgba(255,77,109,0.03), transparent 8%),
+                linear-gradient(180deg,var(--bg1), var(--bg2));
+    color: #e6eef6;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    overflow: hidden;
+  }
+
+  .container-root {
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px;
+  }
+
+  .card-app{
+    width:100%;
+    max-width:880px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+    border-radius:16px;
+    padding:24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 40px rgba(0,209,255,0.03) inset;
+    position:relative;
+    overflow:visible;
+  }
+
+  .header-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+  }
+
+  h1.title {
+    margin:0;
+    font-size:1.6rem;
+    letter-spacing:0.6px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    opacity:0;
+    transform: translateY(-10px);
+    animation: fadeSlideIn 600ms cubic-bezier(.2,.9,.2,1) forwards;
+  }
+
+  .subtitle {
+    margin:0;
+    font-size:0.9rem;
+    color:rgba(230,238,246,0.7);
+  }
+
+  .controls {
+    display:flex;
+    gap:10px;
+    align-items:center;
+    opacity:0;
+    transform: translateY(-6px);
+    animation: fadeSlideIn 600ms 180ms cubic-bezier(.2,.9,.2,1) forwards;
+  }
+
+  /* Board area */
+  .game-area {
+    display:flex;
+    gap:24px;
+    align-items:flex-start;
+    margin-top:18px;
+  }
+
+  .left-panel {
+    flex:0 0 380px;
+    background:var(--panel);
+    border-radius:12px;
+    padding:16px;
+    box-shadow: 0 6px 20px rgba(2,6,23,0.6);
+    transform: scale(.98);
+    opacity:0;
+    animation: popIn 600ms 320ms forwards;
+  }
+
+  .right-panel {
+    flex:1;
+    padding:16px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    justify-content:center;
+    align-items:center;
+    transform: scale(.98);
+    opacity:0;
+    animation: popIn 600ms 380ms forwards;
+  }
+
+  .info-line { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .status {
+    font-weight:600;
+    font-size:0.95rem;
+    color:var(--accent);
+  }
+
+  .attempts {
+    color: #ffb3b3;
+    font-weight:600;
+  }
+
+  /* Board */
+  .board-grid {
+    width:360px;
+    height:360px;
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:12px;
+    align-items:stretch;
+    justify-items:stretch;
+    padding:6px;
+    border-radius:14px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+    box-shadow: 0 6px 18px rgba(0,0,0,0.6), 0 0 20px rgba(0,209,255,0.02) inset;
+    position:relative;
+  }
+
+  .cell {
+    background: var(--glass);
+    border-radius:12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:800;
+    font-size:48px;
+    color:var(--accent);
+    cursor:pointer;
+    user-select:none;
+    transition: transform 160ms cubic-bezier(.2,.9,.2,1), box-shadow 160ms;
+    box-shadow: 0 6px 18px rgba(2,6,23,0.6);
+    border:1px solid rgba(255,255,255,0.02);
+    transform-origin:center;
+    opacity:0;
+    animation: tileFadeIn 520ms forwards;
+  }
+
+  .cell:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 18px 36px rgba(0,0,0,0.65); }
+
+  .cell.x { color: var(--accent); text-shadow: 0 6px 22px rgba(0,209,255,0.07);}
+  .cell.o { color: var(--accent-2); text-shadow: 0 6px 22px rgba(255,77,109,0.07); }
+
+  /* Pop animation when mark placed */
+  .placed {
+    animation: placePop 260ms cubic-bezier(.2,.9,.2,1);
+  }
+
+  /* AI move animation (slide-from-top + bounce) */
+  .ai-move {
+    transform: translateY(-18px) scale(0.98);
+    animation: aiSlide 420ms cubic-bezier(.2,.9,.2,1);
+  }
+
+  /* Modal custom animation */
+  .modal-content {
+    background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.02));
+    border-radius:12px;
+    border: none;
+    overflow:hidden;
+    transform-origin:center;
+    animation: modalPop 320ms cubic-bezier(.2,.9,.2,1);
+  }
+
+  /* Winning line SVG overlay */
+  .svg-overlay {
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+  }
+
+  .stroke-glow {
+    filter: drop-shadow(0 6px 18px rgba(0,209,255,0.18)) drop-shadow(0 0 28px rgba(0,209,255,0.08));
+  }
+
+  /* Page load & misc animations */
+  @keyframes fadeSlideIn {
+    to { opacity:1; transform: translateY(0); }
+  }
+
+  @keyframes popIn {
+    to { opacity:1; transform: scale(1); }
+  }
+
+  @keyframes tileFadeIn {
+    from { opacity:0; transform: translateY(8px) scale(.98); }
+    to { opacity:1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes placePop {
+    0% { transform: scale(0.6) rotate(-6deg); opacity:0; }
+    60% { transform: scale(1.12) rotate(2deg); opacity:1; }
+    100% { transform: scale(1); rotate(0); }
+  }
+
+  @keyframes aiSlide {
+    0% { transform: translateY(-28px) scale(0.98); opacity:0; }
+    70% { transform: translateY(8px) scale(1.06); opacity:1; }
+    100% { transform: translateY(0) scale(1); }
+  }
+
+  @keyframes modalPop {
+    from { transform: scale(.92) translateY(6px); opacity:0; }
+    to { transform: scale(1) translateY(0); opacity:1; }
+  }
+
+  /* winning line draw via stroke-dashoffset animation */
+  .draw-line {
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: drawStroke 700ms ease forwards;
+  }
+  @keyframes drawStroke {
+    to { stroke-dashoffset: 0; }
+  }
+
+  /* locked overlay when window.close blocked */
+  .locked-overlay {
+    position:absolute;
+    inset:0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.7));
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:50;
+    color:#fff;
+    font-weight:700;
+    border-radius:16px;
+    gap:12px;
+    flex-direction:column;
+    text-align:center;
+  }
+
+  /* small responsive adjustments */
+  @media (max-width:880px){
+    .game-area { flex-direction:column; align-items:center; }
+    .board-grid { width:320px; height:320px; }
+    .left-panel { width:100%; max-width:420px; }
+  }
+</style>
+</head>
+<body>
+<div class="container-root">
+  <div class="card-app">
+
+    <div class="header-row">
+      <div>
+        <h1 class="title"><svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="url(#g1)" stroke-width="1.5"></circle>
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#00d1ff"/><stop offset="1" stop-color="#ff4d6d"/>
+            </linearGradient>
+          </defs>
+        </svg> Tic Tac Toe</h1>
+        <p class="subtitle">Lose = math question • 5 chances</p>
+      </div>
+
+      <div class="controls">
+        <select id="difficulty" class="form-select form-select-sm">
+          <option value="easy">Easy AI</option>
+          <option value="medium" selected>Medium AI</option>
+          <option value="hard">Hard AI</option>
+        </select>
+
+        <button id="resetBtn" class="btn btn-outline-light btn-sm">Reset</button>
+      </div>
+    </div>
+
+    <div class="game-area">
+      <div class="left-panel">
+        <div class="info-line">
+          <div>
+            <div class="status">Status: <span id="statusText">Your turn</span></div>
+            <div style="font-size:0.85rem; color:rgba(230,238,246,0.7); margin-top:6px;">Difficulty affects both AI skill and question complexity.</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:0.9rem; color:rgba(255,255,255,0.85);">Attempts left</div>
+            <div class="attempts" id="attemptsText">5</div>
+          </div>
+        </div>
+
+        <hr style="border-color:rgba(255,255,255,0.03)">
+
+        <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+          <div style="flex:1;">
+            <div style="font-size:0.85rem; color:rgba(230,238,246,0.75);">Tips</div>
+            <ul style="margin:6px 0 0 18px; color:rgba(230,238,246,0.7); font-size:0.88rem;">
+              <li>Choose AI difficulty.</li>
+              <li>Lose = answer math question.</li>
+              <li>Wrong answer → new question; after 5 wrong the game locks.</li>
+            </ul>
+          </div>
+
+          <div style="width:120px; text-align:center;">
+            <div style="font-size:0.85rem; color:rgba(230,238,246,0.75);">Legend</div>
+            <div style="margin-top:8px;">
+              <div style="display:flex; gap:8px; align-items:center; justify-content:center;">
+                <div style="width:18px; height:18px; background:var(--accent); border-radius:4px;"></div>
+                <div style="font-size:0.88rem;">You</div>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center; justify-content:center; margin-top:6px;">
+                <div style="width:18px; height:18px; background:var(--accent-2); border-radius:4px;"></div>
+                <div style="font-size:0.88rem;">AI</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-panel">
+        <div class="board-grid" id="boardGrid">
+          <!-- cells injected by JS -->
+          <svg class="svg-overlay" id="svgOverlay" viewBox="0 0 360 360" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- locked overlay (hidden until needed) -->
+    <div id="lockedOverlay" style="display:none;" class="locked-overlay">
+      <div style="font-size:1.1rem;">Game locked — no more attempts.</div>
+      <div style="font-size:0.92rem; color:rgba(255,255,255,0.85);">Refresh to play again.</div>
+      <button class="btn btn-light btn-sm" onclick="location.reload()">Refresh</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Question modal -->
+<div class="modal fade" id="questionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content p-3 text-light">
+      <div class="modal-header border-0 p-0 mb-2">
+        <h5 class="modal-title">Math Challenge</h5>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:1.05rem; color:rgba(230,238,246,0.9);" id="questionText">?</div>
+        <input id="answerInput" class="form-control mt-3" type="number" placeholder="Enter your answer">
+        <div style="margin-top:10px; font-weight:600; color:#ffcece">Attempts left: <span id="modalAttempts">5</span></div>
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-primary" id="submitAnswerBtn">Submit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+/* ----------- Game state ----------- */
+let board = Array(9).fill('');
+let gameOver = false;
+let attempts = 5; // total chances for the session
+let correctAnswer = 0;
+let modalInstance = new bootstrap.Modal(document.getElementById('questionModal'), { keyboard: false, backdrop: 'static' });
+
+const boardGrid = document.getElementById('boardGrid');
+const svgOverlay = document.getElementById('svgOverlay');
+const attemptsText = document.getElementById('attemptsText');
+const statusText = document.getElementById('statusText');
+const lockedOverlay = document.getElementById('lockedOverlay');
+
+/* Build cells with staggered animation delays */
+function buildCells(){
+  boardGrid.innerHTML = '<svg class="svg-overlay" id="svgOverlay" viewBox="0 0 360 360" preserveAspectRatio="none"></svg>';
+  for(let i=0;i<9;i++){
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.index = i;
+    // staggered animation
+    cell.style.animationDelay = (i * 30) + 'ms';
+    cell.addEventListener('click', () => playerMove(i));
+    boardGrid.appendChild(cell);
+  }
+  // place the svgOverlay back reference
+  window.svgOverlay = document.getElementById('svgOverlay');
+}
+buildCells();
+
+/* Utility: paint a mark into a cell element */
+function paintCell(i, mark, opts = {}){
+  const ele = boardGrid.querySelector(`.cell[data-index="${i}"]`);
+  if(!ele) return;
+  ele.textContent = mark;
+  ele.classList.remove('x','o');
+  ele.classList.add(mark === 'X' ? 'x' : 'o');
+  // small placed animation
+  ele.classList.add('placed');
+  if(opts.ai) ele.classList.add('ai-move');
+  // cleanup classes after animation ends
+  setTimeout(()=>{ ele.classList.remove('placed'); ele.classList.remove('ai-move'); }, 600);
+}
+
+/* Reset game board (keeps attempts count) */
+function resetBoard(fullReset=false){
+  board = Array(9).fill('');
+  gameOver = false;
+  // clear overlay SVG
+  svgOverlay && (svgOverlay.innerHTML = '');
+  // rebuild cells to reset any DOM state
+  buildCells();
+  statusText.textContent = 'Your turn';
+  if(fullReset){
+    attempts = 5;
+    attemptsText.textContent = attempts;
+  }
+}
+
+/* Winning logic */
+const WINS = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+function checkWinner(){
+  for(const line of WINS){
+    const [a,b,c] = line;
+    if(board[a] && board[a] === board[b] && board[b] === board[c]){
+      gameOver = true;
+      // animate winning line
+      drawWinningLine(line);
+      if(board[a] === 'X'){
+        statusText.textContent = 'You win!';
+        setTimeout(()=> { resetBoard(); }, 1400);
+      } else {
+        statusText.textContent = 'AI wins — answer a question';
+        setTimeout(()=> { askQuestion(); }, 900);
+      }
+      return true;
+    }
+  }
+  if(!board.includes('') && !gameOver){
+    statusText.textContent = "It's a draw";
+    setTimeout(()=>{ resetBoard(); }, 900);
+    return false;
+  }
+  return false;
+}
+
+
+function drawWinningLine([a,b,c]){
+  const coords = [a,b,c].map(i => getCellCenter(i));
+  const start = coords[0];
+  const end = coords[2];
+  const svg = svgOverlay;
+  svg.innerHTML = '';
+  const ns = "http://www.w3.org/2000/svg";
+  const line = document.createElementNS(ns,'line');
+  line.setAttribute('x1', start.x);
+  line.setAttribute('y1', start.y);
+  line.setAttribute('x2', end.x);
+  line.setAttribute('y2', end.y);
+  line.setAttribute('stroke', 'url(#gradStroke)');
+  line.setAttribute('stroke-width', 8);
+  line.setAttribute('stroke-linecap','round');
+  line.classList.add('draw-line', 'stroke-glow');
+  const defs = document.createElementNS(ns,'defs');
+  const grad = document.createElementNS(ns,'linearGradient');
+  grad.setAttribute('id','gradStroke');
+  grad.setAttribute('x1','0'); grad.setAttribute('y1','0'); grad.setAttribute('x2','1'); grad.setAttribute('y2','1');
+  const stop1 = document.createElementNS(ns,'stop'); stop1.setAttribute('offset','0'); stop1.setAttribute('stop-color','#00d1ff');
+  const stop2 = document.createElementNS(ns,'stop'); stop2.setAttribute('offset','1'); stop2.setAttribute('stop-color','#ff4d6d');
+  grad.appendChild(stop1); grad.appendChild(stop2); defs.appendChild(grad);
+  svg.appendChild(defs);
+  svg.appendChild(line);
+
+  [a,b,c].forEach(i => {
+    const ele = boardGrid.querySelector(`.cell[data-index="${i}"]`);
+    if(ele){
+      ele.style.boxShadow = `0 12px 40px rgba(0,209,255,0.06)`;
+      setTimeout(()=> ele.style.boxShadow = '', 1400);
+    }
+  });
+}
+
+function getCellCenter(index){
+  const size = 360;
+  const gap = 12;
+  const padding = 6;
+  const cellArea = (size - gap*2 - padding*2) / 3;
+  const row = Math.floor(index / 3);
+  const col = index % 3;
+  const x = padding + col * (cellArea + gap) + cellArea/2;
+  const y = padding + row * (cellArea + gap) + cellArea/2;
+  return { x: x, y: y };
+}
+
+function playerMove(i){
+  if(gameOver) return;
+  if(board[i] !== '') return;
+  board[i] = 'X';
+  paintCell(i,'X');
+  checkWinner();
+  if(!gameOver) {
+    statusText.textContent = 'AI thinking...';
+    setTimeout(()=> aiMove(), 320);
+  }
+}
+
+function aiMove(){
+  const diff = document.getElementById('difficulty').value;
+  const empty = board.map((v,i) => v === '' ? i : null).filter(v => v !== null);
+  if(empty.length === 0) { checkWinner(); return; }
+
+  if(diff === 'easy'){
+    const choice = empty[Math.floor(Math.random()*empty.length)];
+    board[choice] = 'O';
+    paintCell(choice,'O', { ai:true });
+    checkWinner();
+  } else if(diff === 'medium'){
+    if(Math.random() < 0.5) {
+      const worked = smartMove();
+      if(!worked){
+        const choice = empty[Math.floor(Math.random()*empty.length)];
+        board[choice] = 'O';
+        paintCell(choice,'O', { ai:true });
+      }
+    } else {
+      const choice = empty[Math.floor(Math.random()*empty.length)];
+      board[choice] = 'O';
+      paintCell(choice,'O', { ai:true });
+    }
+    checkWinner();
+  } else { // hard: always smart
+    const worked = smartMove();
+    if(!worked){
+      const choice = empty[Math.floor(Math.random()*empty.length)];
+      board[choice] = 'O';
+      paintCell(choice,'O', { ai:true });
+    }
+    checkWinner();
+  }
+  statusText.textContent = 'Your turn';
+}
+
+/* Smart AI: try to win or block */
+function smartMove(){
+  const empty = board.map((v,i) => v === '' ? i : null).filter(v => v !== null);
+
+  // win if possible
+  for(const line of WINS){
+    const [a,b,c] = line;
+    const vals = [board[a], board[b], board[c]];
+    if(vals.filter(x => x === 'O').length === 2 && vals.includes('')){
+      const idx = line[vals.indexOf('')];
+      board[idx] = 'O'; paintCell(idx,'O', {ai:true}); return true;
+    }
+  }
+  // block
+  for(const line of WINS){
+    const [a,b,c] = line;
+    const vals = [board[a], board[b], board[c]];
+    if(vals.filter(x => x === 'X').length === 2 && vals.includes('')){
+      const idx = line[vals.indexOf('')];
+      board[idx] = 'O'; paintCell(idx,'O', {ai:true}); return true;
+    }
+  }
+  // pick center if free
+  if(board[4] === ''){
+    board[4] = 'O'; paintCell(4,'O', {ai:true}); return true;
+  }
+  // else random
+  if(empty.length){
+    const choice = empty[Math.floor(Math.random()*empty.length)];
+    board[choice] = 'O'; paintCell(choice,'O', {ai:true}); return true;
+  }
+  return false;
+}
+
+/* Ask math question after losing */
+function askQuestion(){
+  // show modal with question based on difficulty
+  const diff = document.getElementById('difficulty').value;
+  const q = generateQuestion(diff);
+  correctAnswer = q.answer;
+  document.getElementById('questionText').textContent = q.text;
+  document.getElementById('modalAttempts').textContent = attempts;
+  document.getElementById('answerInput').value = '';
+  modalInstance.show();
+}
+
+/* Generate question based on difficulty (increasing complexity) */
+function generateQuestion(diff){
+  let a,b,op,answer;
+  if(diff === 'easy'){
+    // simple +/-
+    a = rand(0,10); b = rand(0,10);
+    if(Math.random() < 0.5) { op='+'; answer = a+b; } else { op='-'; answer = a-b; }
+  } else if(diff === 'medium'){
+    a = rand(0,25); b = rand(1,25);
+    const ops = ['+','-','*'];
+    op = ops[Math.floor(Math.random()*ops.length)];
+    if(op==='+') answer = a+b;
+    if(op==='-') answer = a-b;
+    if(op==='*') answer = a*b;
+  } else { // hard
+    a = rand(0,60); b = rand(1,60);
+    const ops = ['+','-','*','/'];
+    op = ops[Math.floor(Math.random()*ops.length)];
+    if(op==='+') answer = a+b;
+    if(op==='-') answer = a-b;
+    if(op==='*') answer = a*b;
+    if(op==='/') {
+      // make division whole or 1-decimal: ensure divisible or give integer quotient
+      if(a % b === 0) answer = a / b;
+      else {
+        // allow one decimal place rounded to 1
+        answer = Math.round((a / b) * 10) / 10;
+      }
+      // ensure text shows with consistent formatting
+    }
+  }
+  const text = `Solve: ${a} ${op} ${b} = ?`;
+  return { text, answer };
+}
+
+/* answer submission */
+document.getElementById('submitAnswerBtn').addEventListener('click', submitAnswer);
+function submitAnswer(){
+  const raw = document.getElementById('answerInput').value;
+  if(raw === '') { alert('Please enter an answer.'); return; }
+  let user = Number(raw);
+  // allow comparing floats with small tolerance
+  const ok = Math.abs(user - correctAnswer) < 0.001;
+  if(ok){
+    modalInstance.hide();
+    alert('Correct! Board will reset.');
+    resetBoard();
+    return;
+  } else {
+    attempts--;
+    document.getElementById('modalAttempts').textContent = attempts;
+    attemptsText.textContent = attempts;
+    if(attempts <= 0){
+      modalInstance.hide();
+      // Try closing window; if blocked show locked overlay
+      try {
+        window.close();
+        // small timeout: if still open, lock
+        setTimeout(()=> {
+          if(!window.closed) lockGame();
+        }, 300);
+      } catch(e){
+        lockGame();
+      }
+      return;
+    } else {
+      // new question
+      const diff = document.getElementById('difficulty').value;
+      const q = generateQuestion(diff);
+      correctAnswer = q.answer;
+      document.getElementById('questionText').textContent = q.text;
+      document.getElementById('answerInput').value = '';
+    }
+  }
+}
+
+/* lock the game UI if window.close blocked */
+function lockGame(){
+  // disable clicks
+  gameOver = true;
+  lockedOverlay.style.display = 'flex';
+  statusText.textContent = 'Locked';
+}
+
+function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  resetBoard(true);
+});
+
+attemptsText.textContent = attempts;
+
+window.addEventListener('load', () => {
+});
+
+document.addEventListener('selectstart', e => {
+  if(e.target.classList && e.target.classList.contains('cell')) e.preventDefault();
+});
+
+</script>
+</body>
+</html>
